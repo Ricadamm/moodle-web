@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notifications — Moodle Web</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">📚 Moodle Web</div>
+    <nav>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="courses.html">📖 Courses</a>
+      <a href="assignments.html">📝 Assignments</a>
+      <a href="notifications.html">🔔 Notifications</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Sign out</button>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <span class="page-title">Notifications</span>
+      <div style="display:flex;align-items:center;gap:1rem">
+        <button class="bell-btn">🔔<span class="bell-badge" id="bell-badge"></span></button>
+        <span class="user-info"><strong id="user-name"></strong> &bull; <span id="user-role"></span></span>
+      </div>
+    </header>
+    <main class="content">
+      <!-- Lecturer: post new announcement -->
+      <div id="post-form" style="display:none" class="card" style="margin-bottom:1rem">
+        <div class="card-header">Post announcement</div>
+        <div class="card-body">
+          <div id="post-msg" class="alert" style="display:none"></div>
+          <div class="form-group">
+            <label>Course</label>
+            <select class="form-control" id="post-course"></select>
+          </div>
+          <div class="form-group">
+            <label>Title</label>
+            <input class="form-control" id="post-title" type="text" placeholder="Announcement title">
+          </div>
+          <div class="form-group">
+            <label>Message</label>
+            <textarea class="form-control" id="post-body" rows="3" placeholder="Announcement body"></textarea>
+          </div>
+          <button class="btn btn-primary" onclick="postNotif()">Post</button>
+        </div>
+      </div>
+
+      <!-- Notification list -->
+      <div class="card">
+        <div class="card-header">All notifications</div>
+        <div id="notif-list" class="card-body"><em style="color:#6c757d">Loading…</em></div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script>
+(async () => {
+  const user = await initShell();
+  if (!user) return;
+
+  if (user.role === "lecturer") {
+    document.getElementById("post-form").style.display = "block";
+    const courses = await api.courses.list();
+    document.getElementById("post-course").innerHTML = courses.map(c => `<option value="${c.id}">${c.title}</option>`).join("");
+  }
+
+  loadNotifs();
+})();
+
+async function loadNotifs() {
+  const notifs = await api.notifications.list();
+  const el = document.getElementById("notif-list");
+  if (notifs.length === 0) { el.innerHTML = "<em style='color:#6c757d'>No notifications yet</em>"; return; }
+  el.innerHTML = notifs.map(n => `
+    <div class="notif-item ${n.is_read ? '' : 'unread'}" id="ni-${n.id}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="notif-title">${n.title}</div>
+          <div class="notif-meta">${n.course_title}${n.sender_name ? ' · ' + n.sender_name : ''} · ${new Date(n.created_at).toLocaleString()}</div>
+        </div>
+        ${!n.is_read ? `<button class="btn btn-sm" style="background:#e9ecef;white-space:nowrap" onclick="markRead('${n.id}')">Mark read</button>` : '<span class="badge badge-secondary">Read</span>'}
+      </div>
+      <p style="margin:.5rem 0 0;font-size:.88rem">${n.body}</p>
+    </div>`).join("");
+}
+
+async function markRead(id) {
+  await api.notifications.markRead(id);
+  const el = document.getElementById("ni-" + id);
+  el.classList.remove("unread");
+  el.querySelector("button").outerHTML = "<span class='badge badge-secondary'>Read</span>";
+}
+
+async function postNotif() {
+  const course_id = document.getElementById("post-course").value;
+  const title = document.getElementById("post-title").value.trim();
+  const body = document.getElementById("post-body").value.trim();
+  const msg = document.getElementById("post-msg");
+  msg.style.display = "none";
+  if (!title || !body) { msg.className = "alert alert-danger"; msg.textContent = "Title and message are required"; msg.style.display="block"; return; }
+  try {
+    await api.notifications.create(course_id, title, body);
+    msg.className = "alert alert-success"; msg.textContent = "Announcement posted!"; msg.style.display="block";
+    document.getElementById("post-title").value = "";
+    document.getElementById("post-body").value = "";
+    loadNotifs();
+  } catch(e) {
+    msg.className = "alert alert-danger"; msg.textContent = e.message; msg.style.display="block";
+  }
+}
+</script>
+</body>
+</html>

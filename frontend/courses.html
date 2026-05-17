@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Courses — Moodle Web</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">📚 Moodle Web</div>
+    <nav>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="courses.html">📖 Courses</a>
+      <a href="assignments.html">📝 Assignments</a>
+      <a href="notifications.html">🔔 Notifications</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Sign out</button>
+  </aside>
+  <div class="main-wrap">
+    <header class="topbar">
+      <span class="page-title">Courses</span>
+      <div style="display:flex;align-items:center;gap:1rem">
+        <button class="bell-btn" onclick="location.href='notifications.html'">🔔<span class="bell-badge" id="bell-badge"></span></button>
+        <span class="user-info"><strong id="user-name"></strong> &bull; <span id="user-role"></span></span>
+      </div>
+    </header>
+    <main class="content">
+      <div id="course-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem">
+        <em style="color:#6c757d">Loading…</em>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script>
+(async () => {
+  const user = await initShell();
+  if (!user) return;
+  const courses = await api.courses.list();
+  const grid = document.getElementById("course-grid");
+  if (courses.length === 0) { grid.innerHTML = "<em style='color:#6c757d'>No courses found</em>"; return; }
+  grid.innerHTML = courses.map(c => `
+    <div class="card" style="cursor:default">
+      <div class="card-header" style="background:#0d6efd;color:#fff;border-radius:10px 10px 0 0">${c.title}</div>
+      <div class="card-body">
+        <p style="font-size:.88rem;color:#6c757d;margin-bottom:.5rem">${c.description || "No description"}</p>
+        ${user.role === 'lecturer'
+          ? `<span class="badge badge-info">${c.student_count} students</span>`
+          : `<span class="badge badge-secondary">Lecturer: ${c.lecturer_name}</span>`}
+      </div>
+    </div>`).join("");
+})();
+</script>
+</body>
+</html>

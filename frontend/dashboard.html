@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard — Moodle Web</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="brand">📚 Moodle Web</div>
+    <nav>
+      <a href="dashboard.html">🏠 Dashboard</a>
+      <a href="courses.html">📖 Courses</a>
+      <a href="assignments.html">📝 Assignments</a>
+      <a href="notifications.html">🔔 Notifications</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Sign out</button>
+  </aside>
+
+  <div class="main-wrap">
+    <!-- Topbar -->
+    <header class="topbar">
+      <span class="page-title">Dashboard</span>
+      <div style="display:flex;align-items:center;gap:1rem">
+        <button class="bell-btn" onclick="toggleNotifPanel()">🔔<span class="bell-badge" id="bell-badge"></span></button>
+        <span class="user-info"><strong id="user-name"></strong> &bull; <span id="user-role"></span></span>
+      </div>
+    </header>
+
+    <main class="content">
+      <div class="stat-grid" id="stats"></div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+        <!-- Upcoming assignments -->
+        <div class="card">
+          <div class="card-header">📝 Upcoming deadlines</div>
+          <div class="card-body" id="upcoming-list"><em style="color:#6c757d">Loading…</em></div>
+        </div>
+        <!-- Recent notifications -->
+        <div class="card">
+          <div class="card-header">🔔 Recent announcements</div>
+          <div class="card-body" id="notif-list"><em style="color:#6c757d">Loading…</em></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Slide-out notification panel -->
+  <div class="notif-panel" id="notif-panel">
+    <div class="notif-panel-header">
+      Notifications
+      <button onclick="toggleNotifPanel()" style="background:none;border:none;cursor:pointer;font-size:1.1rem">✕</button>
+    </div>
+    <div id="notif-panel-body"></div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script src="js/auth.js"></script>
+<script>
+(async () => {
+  const user = await initShell();
+  if (!user) return;
+
+  // Stats
+  const [courses, assignments] = await Promise.all([api.courses.list(), api.assignments.list()]);
+  const now = Date.now();
+  const upcoming = assignments.filter(a => new Date(a.due_at) > now);
+
+  document.getElementById("stats").innerHTML = `
+    <div class="stat-card"><div class="stat-num">${courses.length}</div><div class="stat-label">Enrolled courses</div></div>
+    <div class="stat-card"><div class="stat-num">${upcoming.length}</div><div class="stat-label">Upcoming deadlines</div></div>
+    <div class="stat-card"><div class="stat-num">${assignments.filter(a=>a.my_status==='submitted').length}</div><div class="stat-label">Submitted</div></div>
+    <div class="stat-card"><div class="stat-num">${assignments.filter(a=>a.my_status==='graded').length}</div><div class="stat-label">Graded</div></div>
+  `;
+
+  // Upcoming list
+  const upEl = document.getElementById("upcoming-list");
+  if (upcoming.length === 0) { upEl.innerHTML = "<em style='color:#6c757d'>No upcoming deadlines 🎉</em>"; }
+  else {
+    upEl.innerHTML = upcoming.slice(0, 5).map(a => {
+      const due = new Date(a.due_at);
+      const diff = Math.ceil((due - now) / 86400000);
+      const cls = diff <= 2 ? "badge-danger" : diff <= 5 ? "badge-warning" : "badge-info";
+      return `<div style="display:flex;justify-content:space-between;align-items:center;padding:.5rem 0;border-bottom:1px solid #f0f0f0">
+        <div>
+          <div style="font-weight:500;font-size:.9rem">${a.title}</div>
+          <div style="font-size:.78rem;color:#6c757d">${a.course_title}</div>
+        </div>
+        <span class="badge ${cls}">${diff}d</span>
+      </div>`;
+    }).join("");
+  }
+
+  // Recent notifications
+  const notifs = await api.notifications.list();
+  const nEl = document.getElementById("notif-list");
+  if (notifs.length === 0) { nEl.innerHTML = "<em style='color:#6c757d'>No announcements yet</em>"; }
+  else {
+    nEl.innerHTML = notifs.slice(0, 4).map(n => `
+      <div style="padding:.5rem 0;border-bottom:1px solid #f0f0f0">
+        <div style="font-weight:500;font-size:.9rem">${n.title}</div>
+        <div style="font-size:.78rem;color:#6c757d">${n.course_title} · ${new Date(n.created_at).toLocaleDateString()}</div>
+      </div>`).join("");
+  }
+
+  // Notification panel
+  document.getElementById("notif-panel-body").innerHTML = notifs.length === 0
+    ? "<div style='padding:1rem;color:#6c757d'>No notifications</div>"
+    : notifs.map(n => `
+      <div class="notif-item ${n.is_read ? '' : 'unread'}" onclick="markRead('${n.id}', this)">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-meta">${n.course_title} · ${new Date(n.created_at).toLocaleDateString()}</div>
+        <div style="font-size:.82rem;margin-top:.3rem">${n.body}</div>
+      </div>`).join("");
+})();
+
+function toggleNotifPanel() {
+  document.getElementById("notif-panel").classList.toggle("open");
+}
+
+async function markRead(id, el) {
+  await api.notifications.markRead(id);
+  el.classList.remove("unread");
+  const badge = document.getElementById("bell-badge");
+  const count = parseInt(badge.textContent) - 1;
+  if (count <= 0) { badge.classList.remove("show"); } else { badge.textContent = count; }
+}
+</script>
+</body>
+</html>
