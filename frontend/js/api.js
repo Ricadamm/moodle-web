@@ -1,4 +1,14 @@
-const BASE = "/api/v1";
+// ── API base URL ──────────────────────────────────────────────
+// In production the frontend (Azure Static Web Apps) talks directly
+// to the backend Container App URL stored in a window global.
+// Locally the nginx proxy forwards /api/* to localhost:3000,
+// so we keep BASE as "/api/v1" and it works in both cases.
+//
+// To set the production URL, add this to your index.html <head>:
+//   <script>window.BACKEND_URL = "https://your-container-app.azurecontainerapps.io";</script>
+// Or set it via Azure Static Web Apps environment variables.
+
+const BASE = (window.BACKEND_URL ? window.BACKEND_URL : "") + "/api/v1";
 
 function getToken() { return localStorage.getItem("token"); }
 

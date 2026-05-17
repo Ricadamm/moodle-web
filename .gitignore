@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Environment secrets — NEVER commit these
+.env
+.env.local
+.env.production
+
+# Logs
+*.log
+npm-debug.log*
+
+# Docker override (local tweaks)
+docker-compose.override.yml
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Uploads (user-generated content, not source code)
+backend/uploads/
